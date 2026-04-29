@@ -67,6 +67,38 @@ To add this server to your MCP Client (Cursor, Claude Desktop, Antigravity, etc.
 
 ---
 
+## 🐳 Docker Support
+
+If you prefer to run the server in a containerized environment, you can use the provided `Dockerfile`. 
+
+### 1. Build the image
+```bash
+docker build -t vertex-ai-mcp .
+```
+
+### 2. Run with GCP Credentials
+To allow the container to access your Google Cloud credentials, mount your local ADC folder as a volume:
+
+**Windows (PowerShell):**
+```bash
+docker run -i --rm `
+  -v "${env:APPDATA}\gcloud:/.config/gcloud" `
+  -e GOOGLE_APPLICATION_CREDENTIALS="/.config/gcloud/application_default_credentials.json" `
+  -e GOOGLE_CLOUD_PROJECT_ID="your-project-id" `
+  vertex-ai-mcp
+```
+
+**Linux/macOS:**
+```bash
+docker run -i --rm \
+  -v "$HOME/.config/gcloud:/.config/gcloud" \
+  -e GOOGLE_APPLICATION_CREDENTIALS="/.config/gcloud/application_default_credentials.json" \
+  -e GOOGLE_CLOUD_PROJECT_ID="your-project-id" \
+  vertex-ai-mcp
+```
+
+---
+
 ## 🛠️ Available Tools
 
 ### `vertex_analyze_repo`
