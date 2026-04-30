@@ -3,3 +3,6 @@ dist/
 .env
 .env.*
 *.log
+mcp_config.json
+.gemini/settings.json
+.gemini/mcp_config.json
