@@ -1,99 +1,134 @@
-# Vertex AI MCP Server 🚀
+# Vertex AI MCP Server
 
-A lightweight, robust Model Context Protocol (MCP) server that connects your favorite AI-powered IDEs and agents (like Cursor, Claude Desktop, Antigravity) directly to **Google Cloud Vertex AI**. 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-By running this server locally, you can securely route massive LLM workloads (like codebase analysis) to your Google Cloud environment, leveraging your Enterprise Cloud Credits instead of personal API keys.
+**A lightweight, zero-config MCP server to offload massive repository analysis from your local IDE to Google Cloud's Vertex AI (Gemini).**
 
----
+This server acts as a bridge, allowing any [MCP-compatible](https://github.com/model-context-protocol/mcp) client (like Gemini CLI, Cursor, Antigravity, etc.) to securely use your enterprise Google Cloud account for heavy-lifting AI tasks, powered by Gemini models.
 
-## ✨ Features
+## 💡 Key Feature: Zero-Token Offloading
 
-- **Zero-Token Offloading:** Offload heavy reasoning and codebase analysis from your local IDE agent to Google Cloud. The server reads your files locally and sends them directly to Vertex AI, preserving your local tool limits.
-- **Enterprise-Ready Auth:** Uses Application Default Credentials (ADC) via `gcloud`. No hardcoded JSON keys required.
-- **Massive Context:** Leverage Gemini 3.1 Pro's 2M+ token context window by analyzing entire repositories in one go.
-- **Multimodal Support:** Native support for UI/UX analysis using screenshots and images.
-- **Auto-Discovery of Skills:** Automatically injects local `GEMINI.md` system instructions and specialized skills from your `.agents/skills` folder.
-- **Protocol Compliant:** Fully implements the MCP `StdioServerTransport`.
+The primary goal of this project is to enable **"Zero-Token Offloading"**. Instead of your local tools reading and processing entire repositories—consuming your personal API keys and hitting local context window limits—this server does the work:
+
+1.  **It reads the repository** from your local disk, respecting `.gitignore` and other ignore files.
+2.  **It intelligently packages the code** along with your prompt.
+3.  **It sends the entire workload to Vertex AI**, using your secure, enterprise-grade `gcloud` credentials.
+
+This allows you to leverage the massive context windows of models like Gemini 3.1 Pro (2M+ tokens) and use your company's Google Cloud credits instead of paying out-of-pocket.
 
 ---
 
 ## 🛠️ Prerequisites
 
-1. **Node.js** (v18 or higher)
-2. **Google Cloud CLI** (`gcloud`) installed on your machine.
-3. A Google Cloud Project with the **Vertex AI API** enabled.
+1.  **Node.js** (v18 or higher)
+2.  **Google Cloud CLI** (`gcloud`) installed on your machine.
+3.  A Google Cloud Project with the **Vertex AI API** enabled.
 
 ---
 
-## 🚀 Installation & Setup
+## 🚀 Configuration (Choose your method)
 
-### 1. Authenticate with Google Cloud
-Ensure your local environment is authenticated with a user or service account that has the `Vertex AI User` role in your GCP project. Run the following command in your terminal:
+This server is designed to be **Zero-Config**. It will try multiple ways to find your Google Cloud Project ID.
+
+### 1. Automatic (Recommended)
+
+Simply authenticate your terminal using the Google Cloud CLI. The server will automatically detect your project ID from these credentials.
+
 ```bash
 gcloud auth application-default login
 ```
 
-### 2. Install and Build
-Clone the repository and install dependencies:
-```bash
-npm install
-npm run build
+### 2. Global Config (For multiple projects)
+
+If you work across multiple projects or want a persistent setup, create a file at `~/.vertex-mcp.json` (in your user's home directory):
+
+```json
+{
+  "GOOGLE_CLOUD_PROJECT_ID": "your-project-id",
+  "GOOGLE_CLOUD_LOCATION": "us-central1"
+}
 ```
-This will compile the TypeScript code into the `dist/` folder.
+
+### 3. Environment Variables
+
+You can also set the project ID directly in your MCP client's settings (e.g., in Gemini CLI's `settings.json` or Cursor's configuration).
 
 ---
 
-## ⚙️ Configuration
+## 📦 Installation & Build
 
-To add this server to your MCP Client (Cursor, Claude Desktop, Antigravity, etc.), configure it to run the compiled Node.js script. You must provide your Google Cloud Project ID and Location.
+1.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
+2.  **Build the server:**
+    ```bash
+    npm run build
+    ```
+    This will compile the TypeScript code into the `dist/` folder.
 
-### Example: `mcp_config.json` (Claude Desktop / Antigravity)
-```json
-{
-  "mcpServers": {
-    "vertex-ai": {
-      "command": "node",
-      "args": [
-        "C:\\path\\to\\vertex-ai-mcp\\dist\\index.js"
-      ],
-      "env": {
-        "GOOGLE_CLOUD_PROJECT_ID": "your-gcp-project-id",
-        "GOOGLE_CLOUD_LOCATION": "global" 
+---
+
+## 🔌 Connecting to a Client
+
+This MCP server communicates using **Stdio (Standard I/O)**, not a network port. Your client application will run the server as a background process.
+
+### Example: Connecting the Gemini CLI
+
+To add this server to the Gemini CLI, run the following command **from the root of this project directory**. This is the recommended and most robust method.
+
+```bash
+gemini mcp add vertex-ai "node C:\Usersicae\OneDrive\Documentos\Projetos\vertex-ai-mcp\dist\index.js"
+```
+
+This command tells Gemini to use "vertex-ai" as the name for this server and specifies how to start it.
+
+### Example: Connecting Other Clients (e.g., Antigravity)
+
+Some clients may require an **absolute path** to the server's entry point.
+
+1.  Get the absolute path to the compiled `index.js` file inside the `dist` folder.
+2.  Add the server configuration to your client. The example below is for Antigravity's `mcp_config.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "vertex-ai": {
+          "command": "node",
+          "args": [
+            "C:\path	o\your\project\vertex-ai-mcp\dist\index.js"
+          ]
+        }
       }
     }
-  }
-}
-```
+    ```
+3.  **Restart your client** completely for the changes to take effect.
 
 ---
 
 ## 🐳 Docker Support
 
-If you prefer to run the server in a containerized environment, you can use the provided `Dockerfile`. 
+You can also run the server inside a Docker container.
 
-### 1. Build the image
+### 1. Build the Image
 ```bash
 docker build -t vertex-ai-mcp .
 ```
 
 ### 2. Run with GCP Credentials
-To allow the container to access your Google Cloud credentials, mount your local ADC folder as a volume:
+To allow the container to access your Google Cloud credentials, mount your local ADC file as a volume.
 
 **Windows (PowerShell):**
 ```bash
 docker run -i --rm `
-  -v "${env:APPDATA}\gcloud:/.config/gcloud" `
-  -e GOOGLE_APPLICATION_CREDENTIALS="/.config/gcloud/application_default_credentials.json" `
-  -e GOOGLE_CLOUD_PROJECT_ID="your-project-id" `
+  -v "${env:APPDATA}\gcloud\application_default_credentials.json:/.config/gcloud/application_default_credentials.json" `
   vertex-ai-mcp
 ```
 
 **Linux/macOS:**
 ```bash
-docker run -i --rm \
-  -v "$HOME/.config/gcloud:/.config/gcloud" \
-  -e GOOGLE_APPLICATION_CREDENTIALS="/.config/gcloud/application_default_credentials.json" \
-  -e GOOGLE_CLOUD_PROJECT_ID="your-project-id" \
+docker run -i --rm 
+  -v "$HOME/.config/gcloud/application_default_credentials.json:/.config/gcloud/application_default_credentials.json" 
   vertex-ai-mcp
 ```
 
@@ -101,34 +136,8 @@ docker run -i --rm \
 
 ## 🛠️ Available Tools
 
-### `vertex_analyze_repo`
-Analyzes an entire local repository or directory.
-- **Parameters:**
-  - `directory_path` (string): Absolute path to the directory.
-  - `prompt` (string): Instructions (e.g., "Find all security vulnerabilities").
-  - `skills` (string[], optional): Names of skills to look for in `.agents/skills/`.
+Once connected, your client will have access to the following tools:
 
-### `vertex_analyze_ui_screenshots`
-Analyzes visual elements in a directory containing screenshots.
-- **Parameters:**
-  - `directory_path` (string): Path containing `.png`, `.jpg`, or `.webp` files.
-  - `prompt` (string): Visual analysis instructions.
-
-### `ask_vertex_agent`
-Sends a direct prompt to Vertex AI with optional local skill injection.
-- **Parameters:**
-  - `prompt` (string): The text prompt.
-  - `workspace_root` (string, optional): Path to find `GEMINI.md`.
-
----
-
-## 🤝 Contributing
-
-This project is open-source and contributions are welcome! 
-Check out our [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
----
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+*   **`ask_vertex_agent`**: Sends a generic prompt to a Vertex AI model.
+*   **`vertex_analyze_repo`**: Reads an entire local directory, packages its content, and asks Vertex AI to analyze it based on your prompt.
+*   **`vertex_analyze_ui_screenshots`**: Reads a local folder of images and asks Vertex AI to perform a visual analysis.
